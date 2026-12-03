@@ -140,9 +140,10 @@ export const authErrorText = (e) => ({
   'auth/user-not-found': '가입되지 않은 이메일이에요',
   'auth/popup-closed-by-user': '',
   'no-token': '구글 로그인을 하지 못했어요. 다시 해 주세요',
+  'google-native': null,
   'auth/cancelled-popup-request': '',
   'kakao/off': '카카오 로그인은 준비 중이에요',
-})[e && e.code] ?? (e && /cancel/i.test(String(e.message || e)) ? '' : null) ?? (e && /auth\/(invalid-credential|wrong-password|invalid-login-credentials)/.test(e.code) ? '이메일 또는 비밀번호가 맞지 않아요' : `로그인하지 못했어요 (${(e && (e.code || e.message)) || ''})`);
+})[e && e.code] ?? (e && e.code === 'google-native' ? e.message : null) ?? (e && /cancel/i.test(String(e.message || e)) ? '' : null) ?? (e && /auth\/(invalid-credential|wrong-password|invalid-login-credentials)/.test(e.code) ? '이메일 또는 비밀번호가 맞지 않아요' : `로그인하지 못했어요 (${(e && (e.code || e.message)) || ''})`);
 
 // 에뮬레이터: 진짜 구글 대신 테스트 계정
 async function emulatorLogin(providerId) {

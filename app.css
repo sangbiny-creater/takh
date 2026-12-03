@@ -32,7 +32,7 @@ body.has-tab #app { padding-bottom: var(--tab-h); }
 body.has-tab #app:has(> .screen) { padding-bottom: 0; }
 
 /* 상단바 */
-.topbar { display: flex; align-items: center; gap: 8px; height: 52px; flex: none; padding-top: env(safe-area-inset-top); }
+.topbar { display: flex; align-items: center; gap: 8px; height: calc(52px + var(--top-inset)); flex: none; padding-top: var(--top-inset); }
 .topbar h1 { font-size: 21px; font-weight: 900; margin: 0; display: flex; align-items: center; gap: 8px; letter-spacing: -.5px; }
 .topbar h1 .logo { width: 38px; height: 38px; object-fit: contain; }
 .topbar .spacer { flex: 1; }
@@ -320,7 +320,7 @@ body.secure #app { user-select: none; -webkit-user-select: none; }
 .head-deco { width: 56px; height: 56px; object-fit: contain; margin: -4px -6px 0 0; }
 
 /* ---------- 로그인 · 약관 · 닉네임 ---------- */
-.login { justify-content: space-between; padding-top: env(safe-area-inset-top); }
+.login { justify-content: space-between; padding-top: var(--top-inset); }
 .login-hero { flex: 1 1 auto; min-height: 0; display: flex; align-items: flex-end; justify-content: center; }
 .login-mascot { height: 100%; max-height: 300px; width: 100%; object-fit: contain; }
 .login-title { text-align: center; flex: none; margin-top: 6px; }
@@ -387,7 +387,7 @@ body.secure #app { user-select: none; -webkit-user-select: none; }
 .spark { width: 22px; height: 22px; flex: none; display: inline-block; vertical-align: middle; }
 .ccard { background: var(--cream2); border: 2px solid var(--cborder); border-radius: 20px; box-shadow: 0 3px 0 #D3E7D5; }
 /* 초록 머리띠 */
-.hdr { position: relative; flex: none; margin: 0 -16px; padding: env(safe-area-inset-top) 10px 0; height: calc(58px + env(safe-area-inset-top)); display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; background: linear-gradient(180deg, var(--g-mid), var(--g-dark)); color: #fff; box-shadow: 0 3px 0 rgba(19, 74, 49, .25); z-index: 5; }
+.hdr { position: relative; flex: none; margin: 0 -16px; padding: var(--top-inset) 10px 0; height: calc(58px + var(--top-inset)); display: grid; grid-template-columns: 44px 1fr 44px; align-items: center; background: linear-gradient(180deg, var(--g-mid), var(--g-dark)); color: #fff; box-shadow: 0 3px 0 rgba(19, 74, 49, .25); z-index: 5; }
 .hdr-title { margin: 0; display: flex; align-items: center; justify-content: center; gap: 6px; font-size: 22px; font-weight: 900; letter-spacing: -.5px; text-shadow: 0 2px 0 #134A31, 0 0 3px #134A31; white-space: nowrap; }
 .hdr-title .spark { width: 20px; height: 20px; }
 .hdr-ico { width: 30px; height: 30px; object-fit: contain; filter: drop-shadow(0 1px 0 #134A31); }
@@ -504,7 +504,7 @@ body.secure #app { user-select: none; -webkit-user-select: none; }
 .ready .start .spark { position: absolute; right: 18px; top: -16px; width: 28px; height: 28px; }
 
 /* ===== 한 판 끝 ===== */
-.finish { justify-content: flex-start; padding-top: env(safe-area-inset-top); }
+.finish { justify-content: flex-start; padding-top: var(--top-inset); }
 .finish .finish-art { flex: 1 1 auto; min-height: 100px; max-height: none; display: flex; align-items: flex-end; justify-content: center; }
 .finish .finish-mascot { height: 100%; max-height: 300px; width: auto; max-width: 90%; object-fit: contain; }
 .score-cloud { flex: none; position: relative; z-index: 2; margin: -26px auto 0; padding: 10px 14px; display: flex; align-items: center; gap: 4px; background: #fff; border-radius: 40px; box-shadow: 0 4px 0 #D3E7D5, 0 6px 18px rgba(46, 125, 91, .12); }
@@ -915,3 +915,12 @@ body.secure #app { user-select: none; -webkit-user-select: none; }
 .intro-palace { width: 58%; bottom: 16%; left: -4%; }
 .intro-king { width: 88%; max-height: 60%; right: -10%; }
 .intro-foot { z-index: 3; color: rgba(255,255,255,.9); text-shadow: 0 1px 3px rgba(0,0,0,.4); }
+
+/* ---------- 안드로이드 앱 (2026-12-04) ----------
+   · 위쪽 여백: 상태 표시줄 높이(--top-inset). 앱에서는 모든 화면 맨 위에 애드몹 배너가 떠 있으므로 배너 높이만큼 더 내림
+     (문제 화면은 원래 .ad-bar 자리가 배너 자리라 그대로)
+   · 아래쪽 여백: 탭 막대가 없는 화면(문제 풀이 등)은 안드로이드 아래 버튼(◁ ○ |||) 높이만큼 위에서 끝나게 */
+:root { --top-inset: env(safe-area-inset-top); }
+body.app-ad { --top-inset: calc(env(safe-area-inset-top) + var(--ad-h, 50px)); }
+body:not(.has-tab) { --screen-h: calc(var(--stage-h) - env(safe-area-inset-bottom)); }
+body:not(.has-tab) #app { padding-bottom: env(safe-area-inset-bottom); }

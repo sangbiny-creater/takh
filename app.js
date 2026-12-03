@@ -104,7 +104,7 @@ function loadWebAds() {
 // 문제 화면 맨 위 배너: 문제가 바뀔 때마다 화면을 새로 그려도 광고는 다시 불러오지 않도록, 화면 밖(#web-banner)에 한 번만 만들어 위에 띄움
 function adBarHtml() { return `<div class="ad-bar" aria-label="광고">${Native.on || (WEB_ADS_ON && WEB_ADS.bannerSlot) ? '' : '<span>광고 영역</span>'}</div>`; }
 function bannerAd(show) {
-  if (Native.on) { Native.banner(show); return; }
+  if (Native.on) { Native.banner(true); return; } // 앱: 인트로 뒤 모든 화면 맨 위에 늘 배너 (2026-12-04 요청)
   if (!WEB_ADS_ON || !WEB_ADS.bannerSlot) return;
   let el = document.getElementById('web-banner');
   if (show && !el) {
@@ -1090,4 +1090,5 @@ function showIntro() {
   await minShow;
   route();
   hideIntro?.();
+  if (Native.on) { document.body.classList.add('app-ad'); bannerAd(true); }
 })();
