@@ -75,6 +75,7 @@ async function loadConfig(force = false) {
   return CONFIG;
 }
 // 친구가 보낸 자랑하기 링크 (?from=점수&by=이름)
+const FRIEND_FRESH = !!Number(new URLSearchParams(location.search).get('from')); // 이번에 링크로 막 들어왔는지
 const FRIEND = (() => {
   const q = new URLSearchParams(location.search);
   const from = Number(q.get('from')) || 0, by = (q.get('by') || '').slice(0, 10);
@@ -1081,8 +1082,36 @@ function showIntro() {
   return () => { el.classList.add('out'); setTimeout(() => el.remove(), 450); };
 }
 
+// ---------- 자랑하기 링크 → 앱 / 웹 나누기 (2026-12-04) ----------
+// 앱: 링크(앱 링크)로 열리면 그 주소(?from=점수&by=이름)로 한 번 다시 열어서 '친구 기록' 안내를 보여 줌
+const SITE = 'https://takh.brown-crab.com/';
+function openFriendLink(u) {
+  if (!u || !u.startsWith(SITE) || !/[?&]from=\d/.test(u)) return false;
+  try { if (sessionStorage.getItem('takh_link_done') === u) return false; sessionStorage.setItem('takh_link_done', u); } catch { /* ignore */ }
+  location.replace(u); return true;
+}
+// 웹: 안드로이드 폰에서 링크로 들어오면 '앱으로 보기(없으면 다운받기)' / '웹으로 보기' 고르기
+//  앱이 깔려 있으면 보통 링크를 누르는 순간 앱이 바로 열려서 이 창이 안 보임 (카카오톡 안 브라우저처럼 앱 링크가 안 통하는 곳에서만 보임)
+const PLAY_URL = 'https://play.google.com/store/apps/details?id=com.browncrab.takh';
+function askAppOrWeb() {
+  if (Native.on || !FRIEND_FRESH || !/Android/i.test(navigator.userAgent)) return;
+  const qs = FRIEND ? `?from=${FRIEND.from}${FRIEND.by ? '&by=' + encodeURIComponent(FRIEND.by) : ''}` : '';
+  // intent 주소: 앱이 있으면 앱으로, 없으면 플레이 스토어(앱 다운받기)로
+  const intent = `intent://takh.brown-crab.com/${qs}#Intent;scheme=https;package=com.browncrab.takh;S.browser_fallback_url=${encodeURIComponent(PLAY_URL)};end`;
+  modal(`<h3>타임어택 한국사</h3><p class="share-text">${FRIEND && FRIEND.by ? esc(FRIEND.by) + '님이 도전장을 보냈어요!<br>' : ''}앱에서 더 편하게 풀 수 있어요.</p>
+    <div class="share-btns"><a class="btn-primary" id="app-open" href="${intent}">앱으로 보기 · 앱 다운받기</a><button class="btn-ghost" id="web-go">웹으로 보기</button></div>
+    <p class="muted" style="font-size:12px;margin:8px 0 0">앱이 없으면 플레이 스토어에서 받을 수 있어요</p>`, (m, close) => {
+    m.querySelector('#web-go').onclick = close;
+    m.querySelector('#app-open').addEventListener('click', () => setTimeout(close, 400));
+  });
+}
+
 // ---------- 시작 ----------
 (async () => {
+  if (Native.on) { // 앱 링크로 켜졌으면 그 주소로 다시 열기 · 켜져 있을 때 링크를 누르면 그 주소로
+    Native.onOpenUrl?.((u) => openFriendLink(u));
+    if (openFriendLink(await Native.launchUrl?.())) return;
+  }
   const hideIntro = Native.on ? showIntro() : null;
   const minShow = new Promise((r) => setTimeout(r, Native.on ? 2000 : 0));
   store.user = (await redirectResult()) || (await currentUser());
@@ -1091,4 +1120,5 @@ function showIntro() {
   route();
   hideIntro?.();
   if (Native.on) { document.body.classList.add('app-ad'); bannerAd(true); }
+  askAppOrWeb();
 })();
