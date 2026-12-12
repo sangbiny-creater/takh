@@ -106,17 +106,17 @@ function loadWebAds() {
 function adBarHtml() { return `<div class="ad-bar" aria-label="광고">${Native.on || (WEB_ADS_ON && WEB_ADS.bannerSlot) ? '' : '<span>광고 영역</span>'}</div>`; }
 function bannerAd(show) {
   if (Native.on) { Native.banner(true); return; } // 앱: 인트로 뒤 모든 화면 맨 위에 늘 배너 (2026-12-04 요청)
-  if (!WEB_ADS_ON || !WEB_ADS.bannerSlot) return;
-  let el = document.getElementById('web-banner');
-  if (show && !el) {
-    loadWebAds();
-    el = document.createElement('div');
-    el.id = 'web-banner';
-    el.innerHTML = `<ins class="adsbygoogle" style="display:inline-block;width:320px;height:50px" data-ad-client="${WEB_ADS.client}" data-ad-slot="${WEB_ADS.bannerSlot}"${WEB_ADS.test ? ' data-adtest="on"' : ''}></ins>`;
-    document.getElementById('stage').appendChild(el);
-    try { window.adsbygoogle.push({}); } catch { /* 광고 차단 등 */ }
-  }
-  if (el) el.hidden = !show;
+  // 웹: 모든 화면 맨 위에 늘 배너 (2026-12-12 요청). 광고가 실제로 채워졌을 때만 자리를 차지함(안 채워지면 숨김)
+  if (!WEB_ADS_ON || !WEB_ADS.bannerSlot || document.getElementById('web-banner')) return;
+  loadWebAds();
+  const el = document.createElement('div');
+  el.id = 'web-banner'; el.hidden = true;
+  el.innerHTML = `<ins class="adsbygoogle" style="display:inline-block;width:320px;height:50px" data-ad-client="${WEB_ADS.client}" data-ad-slot="${WEB_ADS.bannerSlot}"${WEB_ADS.test ? ' data-adtest="on"' : ''}></ins>`;
+  document.getElementById('stage').appendChild(el);
+  const ins = el.firstElementChild;
+  const sync = () => { const ok = ins.getAttribute('data-ad-status') === 'filled'; el.hidden = !ok; document.body.classList.toggle('app-ad', ok); };
+  new MutationObserver(sync).observe(ins, { attributes: true, attributeFilter: ['data-ad-status'] });
+  try { window.adsbygoogle.push({}); } catch { /* 광고 차단 등 */ }
 }
 /** 보상형 광고. true = 끝까지 봄, false = 중간에 닫음. 광고를 못 불러오면 그냥 진행(true) */
 async function rewardedAd() {
@@ -1119,6 +1119,7 @@ function askAppOrWeb() {
   await minShow;
   route();
   hideIntro?.();
-  if (Native.on) { document.body.classList.add('app-ad'); bannerAd(true); }
+  if (Native.on) document.body.classList.add('app-ad');
+  bannerAd(true); // 앱·웹 모두 맨 위 배너 (웹은 광고가 채워지면 app-ad 를 켬)
   askAppOrWeb();
 })();

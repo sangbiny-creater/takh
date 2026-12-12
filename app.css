@@ -924,3 +924,8 @@ body.secure #app { user-select: none; -webkit-user-select: none; }
 body.app-ad { --top-inset: calc(env(safe-area-inset-top) + var(--ad-h, 50px)); }
 body:not(.has-tab) { --screen-h: calc(var(--stage-h) - env(safe-area-inset-bottom)); }
 body:not(.has-tab) #app { padding-bottom: env(safe-area-inset-bottom); }
+
+/* 웹 배너 (2026-12-12): 모든 화면 맨 위. 광고가 채워졌을 때만 body.app-ad 가 켜져 자리를 차지함
+   · 광고가 없으면 문제 화면의 .ad-bar(배너 자리)도 숨김 */
+body:not(.app-ad) .ad-bar { display: none; }
+#web-banner { top: env(safe-area-inset-top); }
