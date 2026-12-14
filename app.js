@@ -74,6 +74,49 @@ async function loadConfig(force = false) {
   }
   return CONFIG;
 }
+// ---------- 시대 선택 (홈 '문제 풀기' 아래) ----------
+//  고른 시대 문제만 나오게 함 (문제는 서버가 고른 시대 안에서 뽑음). null = 전체 시대.
+//  계정(서버 users.eras)에 기억 → 다른 기기에서도 그대로. 계정에 아직 없으면 이 기기(localStorage) 값.
+//  시대를 고른 판은 주간 랭킹·최고 기록에 들어가지 않음 (전체 시대 판끼리만 비교)
+const ERA_KEY = 'takh.eras';
+function pickedEras() {
+  const all = CONFIG?.series?.playEras || [];
+  let v = CONFIG?.me && 'eras' in CONFIG.me ? CONFIG.me.eras : (() => { try { return JSON.parse(localStorage.getItem(ERA_KEY)); } catch { return null; } })();
+  v = Array.isArray(v) ? v.filter((e) => all.includes(e)) : [];
+  return v.length && v.length < all.length ? v : null;
+}
+function setPickedEras(v) {
+  v = v?.length ? v : null;
+  if (CONFIG?.me) CONFIG.me.eras = v;
+  try { localStorage.setItem(ERA_KEY, JSON.stringify(v)); } catch {}
+  api('setEras', { eras: v }).catch(() => {});
+}
+const eraLabel = (v) => (v ? v.join(' · ') : '전체 시대');
+function eraPicker(onPick) {
+  const all = CONFIG.series.playEras || [];
+  const cur = pickedEras();
+  const isOn = (e) => (e ? cur?.length === 1 && cur[0] === e : !cur);
+  modal(`<h3>시대 선택</h3>
+    <p class="era-help">고른 시대의 문제만 나와요.<br>시대를 고른 판은 <b>주간 랭킹에 들어가지 않아요.</b></p>
+    <div class="era-grid">${['', ...all].map((e) => `<button class="era-opt ${e ? '' : 'all'} ${isOn(e) ? 'on' : ''}" data-e="${esc(e)}"><span>${esc(e || '전체 시대')}</span><small>${e ? '' : '랭킹 반영'}</small></button>`).join('')}</div>
+    <button class="btn-text" id="x">닫기</button>`, (m, close) => {
+    m.querySelector('#x').onclick = close;
+    m.querySelector('.era-grid').onclick = (ev) => {
+      const b = ev.target.closest('.era-opt');
+      if (!b || b.disabled) return;
+      setPickedEras(b.dataset.e ? [b.dataset.e] : null);
+      close(); onPick?.();
+    };
+    api('eraCounts').then((r) => {
+      m.querySelectorAll('.era-opt[data-e]:not(.all)').forEach((b) => {
+        const n = r.counts?.[b.dataset.e] ?? 0;
+        b.querySelector('small').textContent = `${fmt(n)}문제`;
+        if (!n) b.disabled = true;
+      });
+    }).catch(() => {});
+  });
+}
+
 // 친구가 보낸 자랑하기 링크 (?from=점수&by=이름)
 const FRIEND_FRESH = !!Number(new URLSearchParams(location.search).get('from')); // 이번에 링크로 막 들어왔는지
 const FRIEND = (() => {
@@ -160,15 +203,15 @@ async function adThenStart(btn) {
 }
 
 // ---------- 자랑하기: 공유 창(카카오톡·문자 등) → 안 되면 문자·링크 복사 (다운힐 러너와 같음) ----------
-function shareData(score, correct) {
+function shareData(score, correct, { total = 10, eras = null } = {}) {
   const nick = store.nick || '';
   const base = Native.on ? 'https://takh.brown-crab.com/' : `${location.origin}${location.pathname}`; // 앱 안 주소(localhost)는 친구가 열 수 없음
   const url = `${base}?from=${score}${nick ? '&by=' + encodeURIComponent(nick) : ''}`;
-  const text = `[타임어택 한국사] ${nick ? nick + '님이 ' : ''}한국사 10문제를 ${fmt(score)}점${correct != null ? `(정답 ${correct}/10)` : ''}으로 풀었어요! 나를 이겨 볼래?`;
+  const text = `[타임어택 한국사] ${nick ? nick + '님이 ' : ''}${eras ? `한국사 ${eraLabel(eras)} ` : '한국사 '}${total}문제를 ${fmt(score)}점${correct != null ? `(정답 ${correct}/${total})` : ''}으로 풀었어요! 나를 이겨 볼래?`;
   return { title: '타임어택 한국사', text, url };
 }
-async function share(score, correct) {
-  const d = shareData(score, correct);
+async function share(score, correct, opt) {
+  const d = shareData(score, correct, opt);
   // 글을 먼저, 링크를 맨 뒤에: 링크를 따로(url) 넘기면 카카오톡이 링크를 앞에 붙이므로 글 안에 넣어서 보냄
   const msg = `${d.text}\n${d.url}`;
   if (Native.on && Native.share && (await Native.share({ title: d.title, text: msg }))) return;
@@ -650,6 +693,7 @@ async function viewHome() {
         ${art('mascotHero', { cls: 'hero-mascot' })}
       </section>
       <button class="play-btn play-img" id="play"><span class="play-label">문제 풀기</span>${UI.spark}</button>
+      <button class="era-btn" id="era-btn"><span class="era-k">시대 선택</span><b id="era-v"></b><i class="era-chev">${icon('chev')}</i></button>
       <p class="play-sub">${CONFIG.series.questionCount}문제 · 문제당 ${CONFIG.scoring.timeLimitMs / 1000}초 · <a href="#" id="rules">점수 규칙</a><span id="left"></span></p>
       <section class="home-actions">
         <a class="hact ccard" href="#/submit">${art('actSubmit', { cls: 'hact-ico' })}<span>문제내기</span></a>
@@ -657,6 +701,13 @@ async function viewHome() {
       </section>
     </div>`;
   $app.querySelector('#play').onclick = () => { location.hash = '#/play'; };
+  const paintEra = () => {
+    const v = pickedEras();
+    $app.querySelector('#era-v').textContent = eraLabel(v);
+    $app.querySelector('#era-btn').classList.toggle('picked', !!v);
+  };
+  paintEra();
+  $app.querySelector('#era-btn').onclick = () => eraPicker(paintEra);
   $app.querySelector('#rules').onclick = (e) => { e.preventDefault(); showRules(); };
   if (FRIEND) toast(`${FRIEND.by ? FRIEND.by + '님의 ' : ''}기록 ${fmt(FRIEND.from)}점에 도전해 보세요!`, 3200);
   api('ranking', { which: 'this' }).then((r) => {
@@ -743,27 +794,29 @@ function showAnswer({ correctIndex, chosenIndex, isCorrect, timeout, title, sub,
 
 function readyHtml() {
   const s = CONFIG.scoring;
+  const eras = pickedEras();
   return `
     <div class="screen ready">
       ${hdr('준비', { back: '#/' })}
       <section class="talk-scene scene">${art('talkReady', { cls: 'talk-mascot bust' })}<div class="ready-talk"><h2>${UI.sparkL}준비됐나요?</h2><div class="bubble small">문제가 뜨는 순간부터<br>시간이 흘러요</div></div></section>
       <div class="ready-grid">
-        <div class="rcard">${art('iconLearn', { cls: 'rc-ico' })}<div><b><mark>${CONFIG.series.questionCount}문제</mark></b><span>시대별로 골고루</span></div></div>
+        <div class="rcard">${art('iconLearn', { cls: 'rc-ico' })}<div><b><mark>${CONFIG.series.questionCount}문제</mark></b><span>${eras ? `${esc(eraLabel(eras))} 문제만` : '시대별로 골고루'}</span></div></div>
         <div class="rcard"><i class="rc-ico">${UI.stopwatch}</i><div><b><mark>${s.timeLimitMs / 1000}초</mark></b><span>문제당 제한시간</span></div></div>
         <div class="rcard">${art('iconTrophy', { cls: 'rc-ico' })}<div><b><small>최고</small><mark>${fmt(s.maxPoints)}점</mark></b><span>빨리 맞힐수록 높아요</span></div></div>
         <div class="rcard warn"><i class="rc-ico">${UI.xcircle}</i><div><b><mark>오답 0점</mark></b><span>나가도 시간은 흘러요</span></div></div>
       </div>
+      ${eras ? `<p class="ready-era">시대를 고른 판은 주간 랭킹에 들어가지 않아요 · <a href="#/">바꾸기</a></p>` : ''}
       <button class="btn-primary big start" id="go"><span class="play-tri">${icon('play')}</span>시작!${UI.spark}</button>
     </div>`;
 }
 
-function finishHtml(runId, score, correct) {
+function finishHtml(runId, score, correct, total = CONFIG.series.questionCount, eras = null) {
   const beat = FRIEND && score > FRIEND.from;
   return `
     <div class="screen finish">
       <div class="finish-art">${art('mascotFinish', { cls: 'finish-mascot' })}</div>
-      <div class="score-cloud">${UI.laurel(false)}<div class="sc-in"><div class="big">${fmt(score)}<small>점</small></div><div class="ok-pill">정답 ${correct} / ${CONFIG.series.questionCount}</div></div>${UI.laurel(true)}</div>
-      <div class="rank-pill orange" id="rank-note">${art('crown', { cls: 'pill-crown' })}<span>순위 확인 중…</span></div>
+      <div class="score-cloud">${UI.laurel(false)}<div class="sc-in"><div class="big">${fmt(score)}<small>점</small></div><div class="ok-pill">정답 ${correct} / ${total}</div></div>${UI.laurel(true)}</div>
+      <div class="rank-pill orange" id="rank-note">${art('crown', { cls: 'pill-crown' })}<span>${eras ? `${esc(eraLabel(eras))} · 랭킹에 안 들어가는 판이에요` : '순위 확인 중…'}</span></div>
       ${FRIEND ? `<div class="friend-note">${beat ? `${esc(FRIEND.by || '친구')}님의 ${fmt(FRIEND.from)}점을 넘었어요!` : `${esc(FRIEND.by || '친구')}님 기록 ${fmt(FRIEND.from)}점까지 ${fmt(FRIEND.from - score)}점 남았어요`}</div>` : ''}
       <button class="btn-share" id="share"><i>${UI.share}</i>자랑하기</button>
       <div class="actions-row">
@@ -789,7 +842,7 @@ async function viewPlay() {
 async function startNewRun(btn) {
   if (btn) btn.disabled = true;
   try {
-    const startP = api('startRun'); // 카운트다운과 동시에 서버 준비 (기다림 없음)
+    const startP = api('startRun', { eras: pickedEras() }); // 카운트다운과 동시에 서버 준비 (기다림 없음)
     for (const n of [3, 2, 1]) {
       $app.innerHTML = `<div class="screen countdown-wrap"><div class="countdown">${n}</div></div>`;
       await new Promise((res) => setTimeout(res, 650));
@@ -809,7 +862,8 @@ async function startNewRun(btn) {
 
 function playLoop(runId, cur) {
   let timer = null, answered = false, lastHandledSeq = 0;
-  const tally = { correct: 0, score: cur.scoreSoFar || 0 };
+  const tally = { correct: 0, score: cur.scoreSoFar || 0, total: cur.total || CONFIG.series.questionCount, eras: cur.eras || null };
+  if (cur.eras && !cur.scoreSoFar && cur.total < CONFIG.series.questionCount && cur.question?.seq === 1) toast(`고른 시대에 나올 수 있는 문제가 ${cur.total}개라 이번 판은 ${cur.total}문제예요`, 3200);
   // 한글 글꼴(Noto Sans KR)은 글자가 처음 쓰일 때 늦게 내려받아져 글자 폭이 바뀜 → 글꼴이 들어오면 다시 맞춤 (안 하면 문제 칸이 넘침)
   const relayout = () => layoutQuestion();
   cleanup = () => { cancelAnimationFrame(timer); secure(false); bannerAd(false); window.removeEventListener('resize', layoutQuestion); document.fonts?.removeEventListener?.('loadingdone', relayout); };
@@ -902,15 +956,16 @@ function finish(runId, tally) {
   secure(false); bannerAd(false);
   setTabbar(true); $tabbar.querySelectorAll('a').forEach((a) => a.classList.remove('on'));
   const score = tally.score, correct = tally.correct;
-  $app.innerHTML = finishHtml(runId, score, correct);
+  $app.innerHTML = finishHtml(runId, score, correct, tally.total, tally.eras);
   // 오늘 무료 도전(기본 3번)을 다 쓰면 '광고 보고 다시 도전', 그 전엔 그냥 '다시 도전' (광고 횟수 제한 없음)
   const retry = $app.querySelector('#retry');
   const paintRetry = () => { retry.innerHTML = CONFIG.needAd ? `<i>${UI.video}</i><span>광고 보고 다시 도전</span>` : `<i>${UI.retry}</i><span>다시 도전</span>`; };
   paintRetry();
-  $app.querySelector('#share').onclick = () => share(score, correct);
+  $app.querySelector('#share').onclick = () => share(score, correct, { total: tally.total, eras: tally.eras });
   retry.onclick = () => (CONFIG.needAd ? adThenStart(retry) : startNewRun(retry));
   Promise.all([api('ranking', { which: 'this' }), loadConfig(true)]).then(([rk]) => {
     const el = $app.querySelector('#rank-note'); if (!el) return;
+    if (tally.eras) { if ($app.querySelector('#retry')) paintRetry(); return; } // 시대 연습 판: 랭킹 문구 그대로
     el.querySelector('span').textContent = rk?.me ? `이번 주 내 순위 ${fmt(rk.me.rank)}위 · 최고 ${fmt(rk.me.score)}점` : '이번 주 기록에 올라갔어요';
     if ($app.querySelector('#retry')) paintRetry();
   }).catch(() => { const el = $app.querySelector('#rank-note'); if (el) el.hidden = true; });
@@ -975,7 +1030,7 @@ async function viewResults(id) {
       <section class="ccard rec-card">
         <h2 class="rec-title"><i>${UI.clipboard}</i>최근 풀이 기록</h2>
         ${r.recent.length ? r.recent.map((x, i) => `
-          <a class="rec-row" href="#/results/${x.id}"><i>${UI.calendar}</i><span class="d">${kdate(x.finished_at)}</span><span class="t">${ktime(x.finished_at)}</span><span class="s">${fmt(x.total_score)}점</span>${icon('chev')}</a>`).join('')
+          <a class="rec-row" href="#/results/${x.id}"><i>${UI.calendar}</i><span class="d">${kdate(x.finished_at)}</span><span class="t">${x.eras ? `<em class="rec-era" title="시대 연습 (랭킹 미반영)">${esc(x.eras.join('·'))}</em>` : ktime(x.finished_at)}</span><span class="s">${fmt(x.total_score)}점</span>${icon('chev')}</a>`).join('')
           : `<div class="empty">${art('emptyState')}아직 풀이 기록이 없어요.<br><a href="#/play" class="go-link">첫 도전 시작하기 →</a></div>`}
       </section>
       ${r.total ? `<p class="week-note">최고 점수 ${fmt(r.bestScore)}점</p>` : ''}

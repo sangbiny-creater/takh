@@ -98,7 +98,7 @@ const count = async (q) => (await getCountFromServer(q)).data().count;
 const runRow = (r) => ({
   id: r.id, week_key: r.weekKey, total_score: r.totalScore, correct_count: r.correctCount, question_count: r.questionCount, total_time_ms: r.totalTimeMs,
   finished_at: r.finishedAt, flagged: r.flagged ? 1 : 0, disqualified: r.disqualified ? 1 : 0, too_fast_count: r.tooFastCount, focus_lost_count: r.focusLostCount,
-  nickname: r.nickname, user_id: r.uid, score_version: r.scoreVersion,
+  nickname: r.nickname, user_id: r.uid, score_version: r.scoreVersion, eras: r.eras || null,
 });
 
 // ---------- 화면용 api(path, {method, body}) ----------
@@ -141,7 +141,7 @@ export async function api(path, opts = {}) {
       const r = d.data();
       const k = new Date(r.startedAt + 9 * 3600e3).toISOString().slice(0, 10);
       const x = (daily[k] ||= { d: k, runs: 0, finished: 0, sum: 0 });
-      x.runs++; if (r.status === 'FINISHED') { x.finished++; x.sum += r.totalScore; }
+      x.runs++; if (r.status === 'FINISHED') { x.finished++; if (!r.eras?.length) { x.full = (x.full || 0) + 1; x.sum += r.totalScore; } } // 시대 연습 판은 평균 점수에서 뺌
     }
     const att = rows.reduce((a, r) => a + r.attempts, 0), cor = rows.reduce((a, r) => a + r.correct_cnt, 0), to = rows.reduce((a, r) => a + r.timeout_cnt, 0);
     return {
@@ -153,7 +153,7 @@ export async function api(path, opts = {}) {
       plays: { today: todayN, week_finished: weekN, finished: finN, started: startN, flagged: flagN },
       users,
       flagCounts: Object.fromEntries(['low_accuracy', 'distractor', 'too_easy', 'difficulty_mismatch'].map((k) => [k, rows.filter(FLAG[k]).length])),
-      daily: Object.values(daily).sort((a, b) => a.d.localeCompare(b.d)).map((x) => ({ ...x, avg_score: x.finished ? Math.round(x.sum / x.finished) : null })),
+      daily: Object.values(daily).sort((a, b) => a.d.localeCompare(b.d)).map((x) => ({ ...x, avg_score: x.full ? Math.round(x.sum / x.full) : null })),
       attempts: att, accuracy: att ? Math.round((1000 * cor) / att) / 10 : null, timeoutRate: att ? Math.round((1000 * to) / att) / 10 : null,
       usingDefaultPassword: false,
     };
@@ -217,7 +217,7 @@ export async function api(path, opts = {}) {
     const byDifficulty = group('difficulty').sort((a, b) => DIFF_ORDER[a.k] - DIFF_ORDER[b.k]);
     const finished = await getDocs(query(collection(fs, 'runs'), where('status', '==', 'FINISHED'), orderBy('finishedAt', 'desc'), limit(2000)));
     const dist = {};
-    for (const d of finished.docs) { const r = d.data(); if (r.scoreVersion !== META.scoring.version) continue; const b = Math.min(10, Math.floor(r.totalScore / 1000)) * 1000; dist[b] = (dist[b] || 0) + 1; }
+    for (const d of finished.docs) { const r = d.data(); if (r.scoreVersion !== META.scoring.version || r.eras?.length) continue; const b = Math.min(10, Math.floor(r.totalScore / 1000)) * 1000; dist[b] = (dist[b] || 0) + 1; }
     const enough = rows.filter((r) => r.attempts >= MIN_ATTEMPTS);
     const facts = {};
     for (const r of rows.filter((x) => x.status === 'ACTIVE')) { const f = (facts[r.era] ||= { era: r.era, set: new Set(), questions: 0 }); f.questions++; if (r.fact_group_id) f.set.add(r.fact_group_id); }

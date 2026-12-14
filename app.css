@@ -929,3 +929,27 @@ body:not(.has-tab) #app { padding-bottom: env(safe-area-inset-bottom); }
    · 광고가 없으면 문제 화면의 .ad-bar(배너 자리)도 숨김 */
 body:not(.app-ad) .ad-bar { display: none; }
 #web-banner { top: env(safe-area-inset-top); }
+
+/* ---------- 시대 선택 (홈 '문제 풀기' 아래 · 2026-12) ---------- */
+.home .era-btn { flex: none; position: relative; z-index: 4; display: flex; align-items: center; gap: 8px; width: min(100%, calc(clamp(64px, 9.6dvh, 84px) * 4.137)); height: clamp(38px, 5.6dvh, 46px); margin: 8px auto 0; padding: 0 12px 0 18px;
+  border: 2px solid #8CC79A; border-radius: 999px; background: linear-gradient(180deg, #FFFFFB, #FFFCF2); box-shadow: 0 3px 0 #B7DCBF; color: #1C2B22; font-family: 'Jua', sans-serif; font-size: clamp(15px, 2.3dvh, 18px); }
+.home .era-btn:active { transform: translateY(2px); box-shadow: 0 1px 0 #B7DCBF; }
+.home .era-btn .era-k { flex: none; color: #2A7D52; }
+.home .era-btn b { flex: 1; min-width: 0; text-align: right; font-weight: 400; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.home .era-btn .era-chev { flex: none; width: 18px; height: 18px; display: grid; place-items: center; color: #2A7D52; }
+.home .era-btn .era-chev svg { width: 100%; height: 100%; }
+.home .era-btn.picked { border-color: #F5A04A; box-shadow: 0 3px 0 #F7C994; background: #FFF6EA; }
+.home .era-btn.picked b { color: #C2620A; }
+.home .era-btn + .play-sub { margin-top: 6px; }
+.era-help { margin: 0 0 12px; font-size: 14px !important; line-height: 1.5 !important; }
+.era-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.era-opt { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 54px; padding: 6px 8px; border-radius: 14px; border: 2px solid #CFE0D3; background: #fff; font-weight: 800; font-size: 15px; color: var(--ink); word-break: keep-all; }
+.era-opt small { font-size: 12px; font-weight: 700; color: var(--ink-3); min-height: 1em; }
+.era-opt.all { grid-column: 1 / -1; }
+.era-opt.on { border-color: var(--green); background: var(--green-soft); color: var(--green-dark); }
+.era-opt.on small { color: var(--green); }
+.era-opt:disabled { opacity: .45; }
+.ready-era { flex: none; margin: 0 0 16px; font-size: 13px; font-weight: 700; color: #C2620A; text-align: center; }
+.ready-era a { color: var(--green); text-decoration: underline; text-underline-offset: 3px; }
+.rec-card .rec-row .t { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rec-era { display: inline-block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; vertical-align: 1px; padding: 1px 7px; border-radius: 999px; background: #FFF0DE; color: #C2620A; font-style: normal; font-size: 12px; font-weight: 800; }

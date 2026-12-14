@@ -709,7 +709,7 @@ async function viewRuns(_p, query) {
     const r = await api('/runs?' + new URLSearchParams(Object.entries(st).filter(([, v]) => v !== '')));
     $main.querySelector('#tbl').innerHTML = r.rows.length ? `<table class="t"><thead><tr><th>완료 시각</th><th>주차</th><th>닉네임</th><th class="num">점수</th><th class="num">정답</th><th class="num">총 시간</th><th class="num">너무 빠른 답</th><th class="num">화면 이탈</th><th>상태</th></tr></thead>
       <tbody>${r.rows.map((x) => `<tr class="click" data-id="${x.id}"><td>${dt(x.finished_at)}</td><td>${esc(x.week_key)}</td><td><b>${esc(x.nickname)}</b>${x.blocked ? ' <span class="pill red">차단</span>' : ''}</td>
-        <td class="num"><b>${fmt(x.total_score)}</b></td><td class="num">${x.correct_count}/${x.question_count}</td><td class="num">${secs(x.total_time_ms)}</td>
+        <td class="num"><b>${fmt(x.total_score)}</b>${x.eras ? `<div class="muted" style="font-size:11px">시대 연습: ${esc(x.eras.join('·'))}</div>` : ''}</td><td class="num">${x.correct_count}/${x.question_count}</td><td class="num">${secs(x.total_time_ms)}</td>
         <td class="num" style="color:${x.too_fast_count ? 'var(--red)' : ''}">${x.too_fast_count}</td><td class="num">${x.focus_lost_count}</td>
         <td>${x.disqualified ? '<span class="pill red">실격</span>' : x.flagged ? '<span class="pill orange">의심</span>' : '<span class="pill green">정상</span>'}</td></tr>`).join('')}</tbody></table>` : '<div class="empty">기록이 없습니다.</div>';
     const pages = Math.max(1, Math.ceil(r.total / 50));
